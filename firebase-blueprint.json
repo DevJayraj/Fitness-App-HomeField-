@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Athlete training preferences stored without PII (no email or phone).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "selectedSportId": {
+          "type": "string",
+          "description": "Currently selected primary sport for home training.",
+          "enum": [
+            "football",
+            "basketball",
+            "tennis",
+            "boxing",
+            "running",
+            "cricket",
+            "swimming",
+            "rugby"
+          ],
+          "maxLength": 32
+        },
+        "fitnessLevel": {
+          "type": "string",
+          "description": "Selected workout intensity tier.",
+          "enum": ["rookie", "club", "match"],
+          "maxLength": 16
+        },
+        "weeklyGoalMinutes": {
+          "type": "number",
+          "description": "Target weekly conditioning minutes between 15 and 1200."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "selectedSportId",
+        "fitnessLevel",
+        "weeklyGoalMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed home conditioning workout or breathing protocol session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this workout log.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sportId": {
+          "type": "string",
+          "description": "Sport discipline associated with this session.",
+          "enum": [
+            "football",
+            "basketball",
+            "tennis",
+            "boxing",
+            "running",
+            "cricket",
+            "swimming",
+            "rugby"
+          ],
+          "maxLength": 32
+        },
+        "sessionType": {
+          "type": "string",
+          "description": "Type of session completed.",
+          "enum": ["workout", "breathing", "match_sim"],
+          "maxLength": 20
+        },
+        "planTitle": {
+          "type": "string",
+          "description": "Title of the workout or breathing protocol completed.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Total completed duration in minutes (1 to 180)."
+        },
+        "estimatedCalories": {
+          "type": "number",
+          "description": "Estimated energy expenditure in kcal (0 to 2000)."
+        },
+        "roundsCompleted": {
+          "type": "number",
+          "description": "Number of intervals or breathing cycles completed (1 to 40)."
+        },
+        "intensity": {
+          "type": "string",
+          "description": "Intensity tier completed.",
+          "enum": ["rookie", "club", "match"],
+          "maxLength": 16
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional short reflection note about how the session felt.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session was logged."
+        }
+      },
+      "required": [
+        "ownerId",
+        "sportId",
+        "sessionType",
+        "planTitle",
+        "durationMinutes",
+        "estimatedCalories",
+        "roundsCompleted",
+        "intensity",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user training preferences and weekly conditioning goal."
+    },
+    "/workoutLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Per-user completed workout and breathing session logs."
+    }
+  }
+}

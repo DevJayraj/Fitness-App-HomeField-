@@ -1,0 +1,6 @@
+{
+  "name": "HomeField",
+  "description": "Train at home for any outdoor sport with match-equivalent breathing exercises, guided bodyweight conditioning workouts, and session tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

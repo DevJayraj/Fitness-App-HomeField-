@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidSport(sportId) {
+      return sportId is string
+        && sportId.size() <= 32
+        && sportId in ['football', 'basketball', 'tennis', 'boxing', 'running', 'cricket', 'swimming', 'rugby'];
+    }
+
+    function isValidFitnessLevel(level) {
+      return level is string
+        && level.size() <= 16
+        && level in ['rookie', 'club', 'match'];
+    }
+
+    function isValidSessionType(sessionType) {
+      return sessionType is string
+        && sessionType.size() <= 20
+        && sessionType in ['workout', 'breathing', 'match_sim'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidSport(data.selectedSportId)
+        && isValidFitnessLevel(data.fitnessLevel)
+        && data.weeklyGoalMinutes is number
+        && data.weeklyGoalMinutes >= 15
+        && data.weeklyGoalMinutes <= 1200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkoutLog(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidSport(data.sportId)
+        && isValidSessionType(data.sessionType)
+        && data.planTitle is string
+        && data.planTitle.size() >= 2
+        && data.planTitle.size() <= 100
+        && data.durationMinutes is number
+        && data.durationMinutes >= 1
+        && data.durationMinutes <= 180
+        && data.estimatedCalories is number
+        && data.estimatedCalories >= 0
+        && data.estimatedCalories <= 2000
+        && data.roundsCompleted is number
+        && data.roundsCompleted >= 1
+        && data.roundsCompleted <= 40
+        && isValidFitnessLevel(data.intensity)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.createdAt is timestamp;
+    }
+
+    // Per-user training preferences (no PII stored)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'selectedSportId', 'fitnessLevel', 'weeklyGoalMinutes', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'selectedSportId', 'fitnessLevel', 'weeklyGoalMinutes', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['selectedSportId', 'fitnessLevel', 'weeklyGoalMinutes', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Per-user completed workout and breathing session logs
+    match /workoutLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && incoming().keys().hasAll(['ownerId', 'sportId', 'sessionType', 'planTitle', 'durationMinutes', 'estimatedCalories', 'roundsCompleted', 'intensity', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'sportId', 'sessionType', 'planTitle', 'durationMinutes', 'estimatedCalories', 'roundsCompleted', 'intensity', 'notes', 'createdAt'])
+        && isValidWorkoutLog(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(logId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}
